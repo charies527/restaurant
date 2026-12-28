@@ -58,12 +58,17 @@
     <Compile Include="MenuEditForm.Designer.cs">
       <DependentUpon>MenuEditForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="MenuIngredientItem.cs" />
     <Compile Include="OrderHistoryForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="OrderHistoryForm.Designer.cs">
       <DependentUpon>OrderHistoryForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="SalesAnalysisForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SalesAnalysisForm.Designer.cs">
+      <DependentUpon>SalesAnalysisForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -73,8 +78,14 @@
     <None Include="App.config" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="MainForm.resx">
+      <DependentUpon>MainForm.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="MenuEditForm.resx">
       <DependentUpon>MenuEditForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="OrderHistoryForm.resx">
+      <DependentUpon>OrderHistoryForm.cs</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

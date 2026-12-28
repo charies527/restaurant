@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Data;
 using System.Windows.Forms;
 
@@ -27,32 +27,45 @@ namespace RestaurantSystem
             BindOrders(txtSearch.Text);
         }
 
+        /// <summary>검색어: 주문번호 또는 상태(접수/완료/취소). 비우면 전체</summary>
         private void BindOrders(string keyword)
         {
-            string filter = "STATUS <> '취소'";
-            if (!string.IsNullOrWhiteSpace(keyword))
-                filter += " AND CUSTOMER_NAME like '%" + keyword.Replace("'", "''") + "%'";
+            string filter = "";
+            string k = keyword == null ? "" : keyword.Trim();
+            int id;
+            if (k.Length > 0)
+            {
+                if (int.TryParse(k, out id))
+                    filter = "ORDER_ID = " + id;
+                else
+                    filter = "ORDER_STATUS = '" + k.Replace("'", "''") + "'";
+            }
 
             DataRow[] rows = db.Orders.Select(filter, "ORDER_ID DESC");
             DataTable t = db.Orders.Clone();
             foreach (DataRow r in rows) t.ImportRow(r);
             grdOrders.DataSource = t;
             if (grdOrders.Columns.Contains("ORDER_ID")) grdOrders.Columns["ORDER_ID"].HeaderText = "주문번호";
-            if (grdOrders.Columns.Contains("CUSTOMER_NAME")) grdOrders.Columns["CUSTOMER_NAME"].HeaderText = "주문자";
-            if (grdOrders.Columns.Contains("ORDER_DT")) grdOrders.Columns["ORDER_DT"].HeaderText = "주문일시";
-            if (grdOrders.Columns.Contains("TOTAL_AMT"))
+            if (grdOrders.Columns.Contains("ORDER_AT"))
             {
-                grdOrders.Columns["TOTAL_AMT"].HeaderText = "총금액";
-                grdOrders.Columns["TOTAL_AMT"].DefaultCellStyle.Format = "#,0";
+                grdOrders.Columns["ORDER_AT"].HeaderText = "주문일시";
+                grdOrders.Columns["ORDER_AT"].DefaultCellStyle.Format = "yyyy-MM-dd HH:mm";
             }
-            if (grdOrders.Columns.Contains("STATUS")) grdOrders.Columns["STATUS"].HeaderText = "상태";
+            if (grdOrders.Columns.Contains("ORDER_STATUS")) grdOrders.Columns["ORDER_STATUS"].HeaderText = "상태";
+            if (grdOrders.Columns.Contains("TOTAL_AMOUNT"))
+            {
+                grdOrders.Columns["TOTAL_AMOUNT"].HeaderText = "총금액";
+                grdOrders.Columns["TOTAL_AMOUNT"].DefaultCellStyle.Format = "#,0";
+            }
+            grdLines.DataSource = null;
+            SelectedOrderId = 0;
         }
 
         private void grdOrders_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
             SelectedOrderId = Convert.ToInt32(grdOrders.Rows[e.RowIndex].Cells["ORDER_ID"].Value);
-            DataRow[] lines = db.OrderDetail.Select("ORDER_ID = " + SelectedOrderId);
+            DataRow[] lines = db.OrderDetail.Select("ORDER_ID = " + SelectedOrderId, "DETAIL_ID");
             DataTable t = db.OrderDetail.Clone();
             foreach (DataRow r in lines) t.ImportRow(r);
             grdLines.DataSource = t;
@@ -61,15 +74,10 @@ namespace RestaurantSystem
             if (grdLines.Columns.Contains("MENU_ID")) grdLines.Columns["MENU_ID"].HeaderText = "메뉴번호";
             if (grdLines.Columns.Contains("MENU_NAME")) grdLines.Columns["MENU_NAME"].HeaderText = "메뉴명";
             if (grdLines.Columns.Contains("QTY")) grdLines.Columns["QTY"].HeaderText = "수량";
-            if (grdLines.Columns.Contains("UNIT_PRICE"))
+            if (grdLines.Columns.Contains("SALE_AMOUNT"))
             {
-                grdLines.Columns["UNIT_PRICE"].HeaderText = "단가";
-                grdLines.Columns["UNIT_PRICE"].DefaultCellStyle.Format = "#,0";
-            }
-            if (grdLines.Columns.Contains("AMOUNT"))
-            {
-                grdLines.Columns["AMOUNT"].HeaderText = "금액";
-                grdLines.Columns["AMOUNT"].DefaultCellStyle.Format = "#,0";
+                grdLines.Columns["SALE_AMOUNT"].HeaderText = "판매금액";
+                grdLines.Columns["SALE_AMOUNT"].DefaultCellStyle.Format = "#,0";
             }
         }
 

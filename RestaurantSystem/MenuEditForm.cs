@@ -1,65 +1,149 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.Windows.Forms;
 using System.Data;
+using System.Windows.Forms;
 
 namespace RestaurantSystem
 {
+    /// <summary>메뉴 정보 + 레시피(메뉴 1인분에 필요한 식자재와 사용량) 입력 화면</summary>
     public partial class MenuEditForm : Form
     {
-        public string MenuId { get { return txtId.Text.Trim(); } }
+        private readonly DataTable ingredients;
+        private readonly DataTable recipe;
+
         public string MenuName { get { return txtName.Text.Trim(); } }
         public decimal Price { get; private set; }
         public string SaleStatus { get { return cboStatus.Text; } }
-        public bool IdReadOnly
 
+        /// <summary>저장할 레시피 목록</summary>
+        public List<RecipeItem> Recipe
         {
-            set { txtId.ReadOnly = value; }
-        }
-        public List<MenuIngredientItem> Ingredients
-        {
-            get;
-            private set;
+            get
+            {
+                List<RecipeItem> list = new List<RecipeItem>();
+                foreach (DataRow r in recipe.Rows)
+                    list.Add(new RecipeItem(Convert.ToInt32(r["INGREDIENT_ID"]), Convert.ToDecimal(r["사용량"])));
+                return list;
+            }
         }
 
-        private DbHelper db;
-
-        public MenuEditForm(DbHelper helper, string id, string name, decimal price, string status)
+        /// <param name="menuId">0 이면 신규 (번호는 저장 시 시퀀스로 부여)</param>
+        /// <param name="ingredientTable">DbHelper.Ingredient</param>
+        /// <param name="recipeRows">DbHelper.Recipe 중 이 메뉴의 행 (신규면 null)</param>
+        public MenuEditForm(int menuId, string name, decimal price, string status,
+                            DataTable ingredientTable, DataRow[] recipeRows)
         {
             InitializeComponent();
+            UiStyle.ApplyGrid(grdRecipe);
 
-            db = helper;
-
-            Ingredients = new List<MenuIngredientItem>();
-
-            txtId.Text = id;
+            txtId.Text = menuId > 0 ? menuId.ToString() : "(자동 부여)";
             txtName.Text = name;
             txtPrice.Text = price == 0 ? "" : price.ToString("0");
+            cboStatus.SelectedItem = string.IsNullOrEmpty(status) ? "판매중" : status;
+            if (cboStatus.SelectedIndex < 0) cboStatus.SelectedIndex = 0;
 
-            cboStatus.SelectedItem =
-                string.IsNullOrEmpty(status) ? "판매중" : status;
+            ingredients = ingredientTable.Copy();
+            cboIng.DisplayMember = "INGREDIENT_NAME";
+            cboIng.ValueMember = "INGREDIENT_ID";
+            cboIng.DataSource = ingredients;
 
-            if (cboStatus.SelectedIndex < 0)
-                cboStatus.SelectedIndex = 0;
+            recipe = new DataTable("Recipe");
+            recipe.Columns.Add("INGREDIENT_ID", typeof(int));
+            recipe.Columns.Add("식자재명", typeof(string));
+            recipe.Columns.Add("사용량", typeof(decimal));
+            recipe.Columns.Add("단위", typeof(string));
+            if (recipeRows != null)
+            {
+                foreach (DataRow r in recipeRows)
+                    recipe.Rows.Add(Convert.ToInt32(r["INGREDIENT_ID"]), r["INGREDIENT_NAME"],
+                                    Convert.ToDecimal(r["USE_QTY"]), r["UNIT_NAME"]);
+            }
+            grdRecipe.DataSource = recipe;
+            if (grdRecipe.Columns.Contains("INGREDIENT_ID"))
+                grdRecipe.Columns["INGREDIENT_ID"].Visible = false;
+            grdRecipe.Columns["사용량"].DefaultCellStyle.Format = "#,0.###";
 
-            LoadIngredients();
+            UpdateUnitLabel();
 
-            // 식자재 선택 이벤트 연결
-            dataGridView1.CurrentCellDirtyStateChanged += dataGridView1_CurrentCellDirtyStateChanged;
+            // 사용량 입력 중 Enter → 재료 추가 (폼 저장이 아니라)
+            txtUseQty.Enter += delegate { AcceptButton = btnRecipeAdd; };
+            txtUseQty.Leave += delegate { AcceptButton = btnOk; };
+        }
 
-            dataGridView1.CellValueChanged += dataGridView1_CellValueChanged;
+        private void cboIng_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            UpdateUnitLabel();
+        }
 
-            // 단위는 자동으로 표시하므로 직접 수정하지 못하게 설정
-            colUnit.ReadOnly = true;
-            dataGridView1.AllowUserToAddRows = true;
-            dataGridView1.AllowUserToDeleteRows = true;
+        private void UpdateUnitLabel()
+        {
+            DataRow ing = SelectedIngredient();
+            lblUnit.Text = ing == null ? "" : Convert.ToString(ing["UNIT_NAME"]);
+        }
+
+        private DataRow SelectedIngredient()
+        {
+            DataRowView v = cboIng.SelectedItem as DataRowView;
+            return v == null ? null : v.Row;
+        }
+
+        /// <summary>레시피에 재료 추가 (이미 있는 재료면 사용량 변경)</summary>
+        private void btnRecipeAdd_Click(object sender, EventArgs e)
+        {
+            DataRow ing = SelectedIngredient();
+            if (ing == null)
+            {
+                MessageBox.Show("식자재를 선택하세요.");
+                return;
+            }
+            decimal qty;
+            if (!decimal.TryParse(txtUseQty.Text.Replace(",", ""), out qty) || qty <= 0)
+            {
+                MessageBox.Show("사용량을 0보다 큰 숫자로 입력하세요.");
+                return;
+            }
+            int ingId = Convert.ToInt32(ing["INGREDIENT_ID"]);
+            DataRow[] exist = recipe.Select("INGREDIENT_ID = " + ingId);
+            if (exist.Length > 0)
+                exist[0]["사용량"] = qty;
+            else
+                recipe.Rows.Add(ingId, ing["INGREDIENT_NAME"], qty, ing["UNIT_NAME"]);
+            txtUseQty.Clear();
+        }
+
+        private void btnRecipeDel_Click(object sender, EventArgs e)
+        {
+            if (grdRecipe.CurrentRow == null || grdRecipe.CurrentRow.Index >= recipe.Rows.Count)
+            {
+                MessageBox.Show("삭제할 재료를 선택하세요.");
+                return;
+            }
+            recipe.Rows[grdRecipe.CurrentRow.Index].Delete();
+            recipe.AcceptChanges();
+        }
+
+        /// <summary>레시피 행 클릭 → 위 입력칸에 채워서 사용량 수정하기 쉽게</summary>
+        private void grdRecipe_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.RowIndex >= recipe.Rows.Count) return;
+            DataRow r = recipe.Rows[e.RowIndex];
+            int ingId = Convert.ToInt32(r["INGREDIENT_ID"]);
+            for (int i = 0; i < ingredients.Rows.Count; i++)
+            {
+                if (Convert.ToInt32(ingredients.Rows[i]["INGREDIENT_ID"]) == ingId)
+                {
+                    cboIng.SelectedIndex = i;
+                    break;
+                }
+            }
+            txtUseQty.Text = Convert.ToDecimal(r["사용량"]).ToString("0.###");
         }
 
         private void btnOk_Click(object sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(txtId.Text) || string.IsNullOrWhiteSpace(txtName.Text))
+            if (string.IsNullOrWhiteSpace(txtName.Text))
             {
-                MessageBox.Show("메뉴번호와 메뉴명을 입력하세요.");
+                MessageBox.Show("메뉴명을 입력하세요.");
                 return;
             }
             decimal p;
@@ -68,80 +152,12 @@ namespace RestaurantSystem
                 MessageBox.Show("가격을 숫자로 입력하세요.");
                 return;
             }
+            if (recipe.Rows.Count == 0 &&
+                MessageBox.Show("레시피(필요 재료)가 비어 있습니다.\n이 메뉴는 주문해도 재고가 차감되지 않습니다. 저장할까요?",
+                                "레시피 확인", MessageBoxButtons.YesNo) != DialogResult.Yes)
+                return;
             Price = p;
             DialogResult = DialogResult.OK;
-        }
-        private void LoadIngredients()
-        {
-            // 식자재 목록을 DataGridView 콤보박스에 연결
-            DataGridViewComboBoxColumn col =
-                (DataGridViewComboBoxColumn)dataGridView1.Columns["colIndgredient"];
-
-            col.DataSource = null;
-
-            col.DataSource = db.Ingredient;
-            col.DisplayMember = "ING_NAME";
-            col.ValueMember = "ING_ID";
-        }
-        private void dataGridView1_CurrentCellDirtyStateChanged(object sender, EventArgs e)
-        {
-            if (dataGridView1.IsCurrentCellDirty)
-            {
-                dataGridView1.CommitEdit(
-                    DataGridViewDataErrorContexts.Commit);
-            }
-        }
-
-        private void dataGridView1_CellValueChanged(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex < 0)
-                return;
-
-            // 식자재 선택 컬럼이 아니면 종료
-            if (e.ColumnIndex != colIndgredient.Index)
-                return;
-
-            // 선택한 식자재 번호 가져오기
-            object ingredientId =dataGridView1.Rows[e.RowIndex].Cells["colIndgredient"].Value;
-
-            if (ingredientId == null)
-            {
-                dataGridView1.Rows[e.RowIndex].Cells["colUnit"].Value = "";
-                return;
-            }
-
-            // DB에서 해당 식자재 찾기
-            DataRow ingredient = db.Ingredient.Rows.Find(ingredientId.ToString());
-
-            if (ingredient != null)
-            {
-                // 단위 자동 입력
-                dataGridView1.Rows[e.RowIndex].Cells["colUnit"].Value = Convert.ToString(ingredient["UNIT"]);
-            }
-        }
-
-        private void delete_Click(object sender, EventArgs e)
-        {
-            DataGridViewRow row = dataGridView1.CurrentRow;
-
-            if(row == null || row.IsNewRow)
-            {
-                MessageBox.Show("삭제할 식자재를 선택하세요.");
-                return;
-            }
-            if (MessageBox.Show("선택한 식자재를 삭제할까요?", "삭제",MessageBoxButtons.YesNo) != DialogResult.Yes)
-            {
-                return;
-            }
-            try
-            {
-                // 선택한 행 삭제
-                dataGridView1.Rows.Remove(row);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message);
-            }
         }
     }
 }

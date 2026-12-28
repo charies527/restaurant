@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.Windows.Forms;
@@ -9,8 +10,7 @@ namespace RestaurantSystem
     {
         private readonly DbHelper db = new DbHelper();
         private DataTable cart;
-        private int currentOrderId;
-        private string selectedMenuId;
+        private int currentOrderId;   // 0 = 신규 주문
 
         public string MenuSearchText
         {
@@ -28,65 +28,148 @@ namespace RestaurantSystem
         private void MainForm_Load(object sender, EventArgs e)
         {
             UiStyle.ApplyGrid(grdOrder);
-            UiStyle.ApplyGrid(grdMenu);
+            InitMenuListView();
             UiStyle.ApplyGrid(grdStock);
+            cboPayMethod.SelectedIndex = 0;
             BindMenus();
             BindStock();
-            SeedDemoCart();
             BindCart();
+            SetCurrentOrder(0);
             RefreshTotal();
+        }
+
+        // ListView 초기 설정
+        private void InitMenuListView()
+        {
+            lvMenu.View = View.Details;
+
+            lvMenu.FullRowSelect = true;
+            lvMenu.GridLines = true;
+            lvMenu.MultiSelect = false;
+            lvMenu.HideSelection = false;
+
+            // 열 너비 설정
+            lvMenu.Columns[0].Width = 80;   // 메뉴 번호
+            lvMenu.Columns[1].Width = 90;   // 메뉴 명
+            lvMenu.Columns[2].Width = 75;   // 가격
+            lvMenu.Columns[3].Width = 75;   // 상태
+            lvMenu.Columns[4].Width = 220;  // 레시피
         }
 
         private void InitCart()
         {
             cart = new DataTable("Cart");
-            cart.Columns.Add("MENU_ID", typeof(string));
+            cart.Columns.Add("MENU_ID", typeof(int));
             cart.Columns.Add("메뉴명", typeof(string));
             cart.Columns.Add("수량", typeof(int));
             cart.Columns.Add("단가", typeof(decimal));
             cart.Columns.Add("금액", typeof(decimal));
         }
 
+        // ------------------------------------------------------------------
+        // 바인딩
+        // ------------------------------------------------------------------
+
+        /// <summary>메뉴 그리드: 메뉴 정보 + 레시피(필요 재료와 양)</summary>
+        private DataTable MenuView(string keyword)
+        {
+            DataTable view = db.Menu.Clone();
+            view.Columns.Add("RECIPE", typeof(string));
+            string filter = string.IsNullOrWhiteSpace(keyword)
+                ? ""
+                : "MENU_NAME like '%" + keyword.Replace("'", "''").Replace("[", "[[]").Replace("%", "[%]") + "%'";
+            foreach (DataRow r in db.Menu.Select(filter, "MENU_ID"))
+            {
+                DataRow v = view.NewRow();
+                v.ItemArray = r.ItemArray;
+                v["RECIPE"] = db.RecipeText(Convert.ToInt32(r["MENU_ID"]));
+                view.Rows.Add(v);
+            }
+            return view;
+        }
+
+        private void BindMenuGrid(string keyword)
+        {
+            // 기존 메뉴 목록 초기화
+            lvMenu.Items.Clear();
+
+            // DB에서 메뉴 데이터 가져오기
+            DataTable menuTable = MenuView(keyword);
+
+            // 메뉴 데이터를 ListView에 하나씩 추가
+            foreach (DataRow row in menuTable.Rows)
+            {
+                // 첫 번째 열 : 메뉴 번호
+                ListViewItem item = new ListViewItem(
+                    row["MENU_ID"].ToString()
+                );
+
+                // 두 번째 열 : 메뉴명
+                item.SubItems.Add(
+                    Convert.ToString(row["MENU_NAME"])
+                );
+
+                // 세 번째 열 : 가격
+                item.SubItems.Add(
+                    Convert.ToDecimal(row["PRICE"]).ToString("#,0")
+                );
+
+                // 네 번째 열 : 판매 상태
+                item.SubItems.Add(
+                    Convert.ToString(row["SALE_STATUS"])
+                );
+
+                // 다섯 번째 열 : 레시피
+                item.SubItems.Add(
+                    Convert.ToString(row["RECIPE"])
+                );
+
+                // 메뉴 ID 저장 (수정 및 삭제 시 사용)
+                item.Tag = row["MENU_ID"];
+
+                // ListView에 추가
+                lvMenu.Items.Add(item);
+            }
+        }
+
         private void BindMenus()
         {
-            DataTable src = db.Menu.Copy();
-            grdMenu.DataSource = src;
-            Rename(grdMenu, "MENU_ID", "메뉴번호");
-            Rename(grdMenu, "MENU_NAME", "메뉴명");
-            Rename(grdMenu, "PRICE", "가격");
-            Rename(grdMenu, "STATUS", "판매상태");
-            if (grdMenu.Columns.Contains("메뉴번호") == false && grdMenu.Columns.Contains("MENU_ID"))
-                grdMenu.Columns["MENU_ID"].HeaderText = "메뉴번호";
-            if (grdMenu.Columns.Contains("MENU_ID"))
-                grdMenu.Columns["MENU_ID"].Visible = true;
-            FormatMoney(grdMenu, "PRICE");
-            FormatMoney(grdMenu, "가격");
+            BindMenuGrid(txtMenuSearch.Text);
 
+            object keep = cboMenu.SelectedValue;
+            DataView sale = new DataView(db.Menu);
+            sale.RowFilter = "SALE_STATUS = '판매중'";
+            sale.Sort = "MENU_ID";
+            cboMenu.DataSource = null;
             cboMenu.DisplayMember = "MENU_NAME";
             cboMenu.ValueMember = "MENU_ID";
-            DataView sale = new DataView(db.Menu);
-            sale.RowFilter = "STATUS = '판매중'";
             cboMenu.DataSource = sale;
+            if (keep != null) SelectMenuInCombo(Convert.ToInt32(keep));
         }
 
         private void BindStock()
         {
+            int keepIdx = grdStock.CurrentRow == null ? -1 : grdStock.CurrentRow.Index;
+
             DataTable view = db.Ingredient.Copy();
             view.Columns.Add("상태", typeof(string));
             foreach (DataRow row in view.Rows)
             {
                 decimal cur = Convert.ToDecimal(row["CURRENT_QTY"]);
                 decimal min = Convert.ToDecimal(row["MIN_QTY"]);
-                row["상태"] = cur < min ? "부족" : "정상";
+                row["상태"] = cur <= min ? "부족" : "정상";   // 정의서: CURRENT_QTY <= MIN_QTY
             }
             grdStock.DataSource = view;
-            HideColumn(grdStock, "ING_ID");
-            Rename(grdStock, "ING_NAME", "식자재명");
+            HideColumn(grdStock, "INGREDIENT_ID");
+            Rename(grdStock, "INGREDIENT_NAME", "식자재명");
             Rename(grdStock, "CURRENT_QTY", "현재 수량");
             Rename(grdStock, "MIN_QTY", "최소 재고량");
-            HideColumn(grdStock, "UNIT");
+            Rename(grdStock, "UNIT_NAME", "단위");
             FormatQty(grdStock, "CURRENT_QTY");
             FormatQty(grdStock, "MIN_QTY");
+
+            if (keepIdx >= 0 && keepIdx < grdStock.Rows.Count)
+                grdStock.CurrentCell = grdStock.Rows[keepIdx].Cells["INGREDIENT_NAME"];
         }
 
         private void BindCart()
@@ -97,17 +180,6 @@ namespace RestaurantSystem
             FormatMoney(grdOrder, "금액");
         }
 
-        private void SeedDemoCart()
-        {
-            if (cart.Rows.Count > 0) return;
-            DataRow m1 = db.Menu.Rows.Find("M001");
-            DataRow m2 = db.Menu.Rows.Find("M002");
-            if (m1 != null)
-                cart.Rows.Add("M001", Convert.ToString(m1["MENU_NAME"]), 1, Convert.ToDecimal(m1["PRICE"]), Convert.ToDecimal(m1["PRICE"]));
-            if (m2 != null)
-                cart.Rows.Add("M002", Convert.ToString(m2["MENU_NAME"]), 1, Convert.ToDecimal(m2["PRICE"]), Convert.ToDecimal(m2["PRICE"]));
-        }
-
         public void RefreshAll()
         {
             if (db.Connected)
@@ -116,6 +188,15 @@ namespace RestaurantSystem
             BindStock();
         }
 
+        private void SetCurrentOrder(int orderId)
+        {
+            currentOrderId = orderId;
+            txtCustomer.Text = orderId > 0 ? orderId.ToString() : "신규";
+        }
+
+        // ------------------------------------------------------------------
+        // 주문
+        // ------------------------------------------------------------------
         private void btnAddLine_Click(object sender, EventArgs e)
         {
             try
@@ -125,25 +206,25 @@ namespace RestaurantSystem
                     MessageBox.Show("메뉴를 선택하세요.");
                     return;
                 }
-                DataRow menu = db.Menu.Rows.Find(cboMenu.SelectedValue.ToString());
+                DataRow menu = FindRow(db.Menu, "MENU_ID", Convert.ToInt32(cboMenu.SelectedValue));
                 if (menu == null)
                 {
                     MessageBox.Show("메뉴 정보가 없습니다.");
                     return;
                 }
-                if (Convert.ToString(menu["STATUS"]) != "판매중")
+                if (Convert.ToString(menu["SALE_STATUS"]) != "판매중")
                 {
                     MessageBox.Show("판매 중지된 메뉴입니다.");
                     return;
                 }
 
-                string id = Convert.ToString(menu["MENU_ID"]);
+                int id = Convert.ToInt32(menu["MENU_ID"]);
                 int qty = Convert.ToInt32(nudQty.Value);
                 decimal price = Convert.ToDecimal(menu["PRICE"]);
                 DataRow exist = null;
                 foreach (DataRow r in cart.Rows)
                 {
-                    if (Convert.ToString(r["MENU_ID"]) == id)
+                    if (Convert.ToInt32(r["MENU_ID"]) == id)
                     {
                         exist = r;
                         break;
@@ -171,10 +252,11 @@ namespace RestaurantSystem
         {
             if (e.RowIndex < 0 || e.RowIndex >= cart.Rows.Count) return;
             DataRow row = cart.Rows[e.RowIndex];
-            cboMenu.SelectedValue = Convert.ToString(row["MENU_ID"]);
+            SelectMenuInCombo(Convert.ToInt32(row["MENU_ID"]));
             nudQty.Value = Convert.ToInt32(row["수량"]);
         }
 
+        /// <summary>주문 등록 → 레시피 기준으로 재고 즉시 차감 (부족하면 전체 취소)</summary>
         private void btnOrderSave_Click(object sender, EventArgs e)
         {
             try
@@ -184,43 +266,20 @@ namespace RestaurantSystem
                     MessageBox.Show("주문 상세 내역이 없습니다.");
                     return;
                 }
-                if (string.IsNullOrWhiteSpace(txtCustomer.Text))
-                {
-                    MessageBox.Show("주문자를 입력하세요.");
+                if (currentOrderId > 0 &&
+                    MessageBox.Show("현재 화면은 이미 등록된 주문 " + currentOrderId + "번입니다.\n" +
+                                    "지금 내역을 새 주문으로 한 번 더 등록할까요?\n(기존 주문 변경은 [주문 수정])",
+                                    "주문 등록", MessageBoxButtons.YesNo) != DialogResult.Yes)
                     return;
-                }
 
-                DeductStock(1);
-                int orderId = db.NextOrderId();
-                DataRow order = db.Orders.NewRow();
-                order["ORDER_ID"] = orderId;
-                order["CUSTOMER_NAME"] = txtCustomer.Text.Trim();
-                order["ORDER_DT"] = dtpOrder.Value.ToString("yyyy-MM-dd HH:mm");
-                order["TOTAL_AMT"] = CartTotal();
-                order["STATUS"] = "등록";
-                db.Orders.Rows.Add(order);
-
-                foreach (DataRow line in cart.Rows)
-                {
-                    DataRow d = db.OrderDetail.NewRow();
-                    d["DETAIL_ID"] = db.NextDetailId();
-                    d["ORDER_ID"] = orderId;
-                    d["MENU_ID"] = line["MENU_ID"];
-                    d["MENU_NAME"] = line["메뉴명"];
-                    d["QTY"] = line["수량"];
-                    d["UNIT_PRICE"] = line["단가"];
-                    d["AMOUNT"] = line["금액"];
-                    db.OrderDetail.Rows.Add(d);
-                }
-
-                db.SaveOrders();
-                currentOrderId = orderId;
-                MessageBox.Show("주문이 등록되었습니다. 주문번호: " + orderId);
-                BindStock();
+                int orderId = db.CreateOrder(dtpOrder.Value, CartLines());
+                RefreshAll();
+                ClearOrder();
+                MessageBox.Show("주문이 등록되었습니다. 주문번호: " + orderId + "\n사용한 식자재만큼 재고가 차감되었습니다.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show(ex.Message, "주문 등록", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -235,21 +294,32 @@ namespace RestaurantSystem
                 }
                 int idx = grdOrder.CurrentRow.Index;
                 if (idx < 0 || idx >= cart.Rows.Count) return;
+
                 DataRow line = cart.Rows[idx];
-                int qty = Convert.ToInt32(nudQty.Value);
+                int oldQty = Convert.ToInt32(line["수량"]);
                 decimal price = Convert.ToDecimal(line["단가"]);
+                int qty = Convert.ToInt32(nudQty.Value);
                 line["수량"] = qty;
                 line["금액"] = qty * price;
                 RefreshTotal();
 
                 if (currentOrderId > 0)
                 {
-                    RestoreStock(currentOrderId);
-                    UpdateSavedOrder();
-                    DeductStock(1);
-                    db.SaveOrders();
-                    BindStock();
-                    MessageBox.Show("주문 번호 " + currentOrderId + "가 수정되었습니다.");
+                    try
+                    {
+                        db.UpdateOrder(currentOrderId, dtpOrder.Value, CartLines());
+                    }
+                    catch
+                    {
+                        // DB 반영 실패 시 화면도 원래대로
+                        line["수량"] = oldQty;
+                        line["금액"] = oldQty * price;
+                        RefreshTotal();
+                        throw;
+                    }
+                    RefreshAll();
+                    LoadOrder(currentOrderId);
+                    MessageBox.Show("주문 번호 " + currentOrderId + "가 수정되었습니다. 재고도 다시 계산되었습니다.");
                 }
                 else
                 {
@@ -258,7 +328,7 @@ namespace RestaurantSystem
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show(ex.Message, "주문 수정", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -268,28 +338,46 @@ namespace RestaurantSystem
             {
                 if (currentOrderId > 0)
                 {
-                    if (MessageBox.Show("저장된 주문을 취소할까요?", "주문 취소", MessageBoxButtons.YesNo) != DialogResult.Yes)
+                    if (MessageBox.Show("저장된 주문을 취소할까요?\n차감된 재고가 복구됩니다.", "주문 취소",
+                            MessageBoxButtons.YesNo) != DialogResult.Yes)
                         return;
-                    RestoreStock(currentOrderId);
-                    DataRow order = db.Orders.Rows.Find(currentOrderId);
-                    if (order != null) order["STATUS"] = "취소";
-                    db.SaveOrders();
-                    db.SaveIngredient();
-                    currentOrderId = 0;
-                    BindStock();
+                    db.CancelOrder(currentOrderId);
+                    RefreshAll();
                 }
-                cart.Rows.Clear();
-                RefreshTotal();
+                ClearOrder();
                 MessageBox.Show("주문을 취소했습니다.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show(ex.Message, "주문 취소", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void btnOrderPay_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                if (currentOrderId <= 0)
+                {
+                    MessageBox.Show("먼저 주문을 등록하거나 주문 내역에서 불러오세요.");
+                    return;
+                }
+                string method = Convert.ToString(cboPayMethod.SelectedItem);
+                db.CompleteOrder(currentOrderId, method);
+                int done = currentOrderId;
+                RefreshAll();
+                ClearOrder();
+                MessageBox.Show("주문 " + done + " 결제(" + method + ")가 완료되었습니다.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "결제", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
         private void btnOrderList_Click(object sender, EventArgs e)
         {
+            if (db.Connected) db.FillAll();
             OrderHistoryForm frm = new OrderHistoryForm(db);
             frm.Owner = this;
             if (frm.ShowDialog() == DialogResult.OK)
@@ -297,78 +385,79 @@ namespace RestaurantSystem
             frm.Dispose();
         }
 
+        private void btnSales_Click(object sender, EventArgs e)
+        {
+            SalesAnalysisForm frm = new SalesAnalysisForm(db);
+            frm.ShowDialog(this);
+            frm.Dispose();
+        }
+
         public void LoadOrder(int orderId)
         {
-            DataRow order = db.Orders.Rows.Find(orderId);
+            DataRow order = FindRow(db.Orders, "ORDER_ID", orderId);
             if (order == null) return;
-            currentOrderId = orderId;
-            txtCustomer.Text = Convert.ToString(order["CUSTOMER_NAME"]);
-            DateTime dt;
-            if (DateTime.TryParse(Convert.ToString(order["ORDER_DT"]), out dt))
-                dtpOrder.Value = dt;
+            SetCurrentOrder(orderId);
+            if (order["ORDER_AT"] != DBNull.Value)
+                dtpOrder.Value = Convert.ToDateTime(order["ORDER_AT"]);
             cart.Rows.Clear();
-            foreach (DataRow d in db.OrderDetail.Select("ORDER_ID = " + orderId))
+            foreach (DataRow d in db.OrderDetail.Select("ORDER_ID = " + orderId, "DETAIL_ID"))
             {
+                int qty = Convert.ToInt32(d["QTY"]);
+                decimal amount = Convert.ToDecimal(d["SALE_AMOUNT"]);
                 cart.Rows.Add(
-                    Convert.ToString(d["MENU_ID"]),
+                    Convert.ToInt32(d["MENU_ID"]),
                     Convert.ToString(d["MENU_NAME"]),
-                    Convert.ToInt32(d["QTY"]),
-                    Convert.ToDecimal(d["UNIT_PRICE"]),
-                    Convert.ToDecimal(d["AMOUNT"]));
+                    qty,
+                    qty == 0 ? 0 : amount / qty,
+                    amount);
             }
             RefreshTotal();
         }
 
+        private void ClearOrder()
+        {
+            SetCurrentOrder(0);
+            cart.Rows.Clear();
+            dtpOrder.Value = DateTime.Now;
+            RefreshTotal();
+        }
+
+        private List<OrderLine> CartLines()
+        {
+            List<OrderLine> lines = new List<OrderLine>();
+            foreach (DataRow r in cart.Rows)
+                lines.Add(new OrderLine(Convert.ToInt32(r["MENU_ID"]), Convert.ToInt32(r["수량"])));
+            return lines;
+        }
+
+        // ------------------------------------------------------------------
+        // 메뉴 (레시피 포함)
+        // ------------------------------------------------------------------
         private void btnMenuSearch_Click(object sender, EventArgs e)
         {
             try
             {
-                DataRow[] rows = db.Menu.Select("MENU_NAME like '%" + txtMenuSearch.Text.Replace("'", "''") + "%'");
-                DataTable t = db.Menu.Clone();
-                foreach (DataRow r in rows) t.ImportRow(r);
-                grdMenu.DataSource = t;
-                if (grdMenu.Columns.Contains("MENU_ID"))
-                    grdMenu.Columns["MENU_ID"].HeaderText = "메뉴번호";
-                Rename(grdMenu, "MENU_NAME", "메뉴명");
-                Rename(grdMenu, "PRICE", "가격");
-                Rename(grdMenu, "STATUS", "판매상태");
-                FormatMoney(grdMenu, "PRICE");
+                BindMenuGrid(txtMenuSearch.Text);
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message);
-            }
-        }
-
-        private void grdMenu_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex < 0) return;
-            object id = grdMenu.Rows[e.RowIndex].Cells["MENU_ID"].Value;
-            if (id != null)
-            {
-                selectedMenuId = id.ToString();
-                cboMenu.SelectedValue = selectedMenuId;
             }
         }
 
         private void btnMenuAdd_Click(object sender, EventArgs e)
         {
-            MenuEditForm dlg = new MenuEditForm(db ,db.NextMenuId(), "", 0, "판매중");
+            MenuEditForm dlg = new MenuEditForm(0, "", 0, "판매중", db.Ingredient, null);
             if (dlg.ShowDialog() != DialogResult.OK) return;
             try
             {
-                DataRow row = db.Menu.NewRow();
-                row["MENU_ID"] = dlg.MenuId;
-                row["MENU_NAME"] = dlg.MenuName;
-                row["PRICE"] = dlg.Price;
-                row["STATUS"] = dlg.SaleStatus;
-                db.Menu.Rows.Add(row);
-                db.SaveMenu();
-                BindMenus();
+                int id = db.AddMenu(dlg.MenuName, dlg.Price, dlg.SaleStatus, dlg.Recipe);
+                RefreshAll();
+                MessageBox.Show("메뉴가 추가되었습니다. 메뉴번호: " + id);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show(ex.Message, "메뉴 추가", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -380,27 +469,23 @@ namespace RestaurantSystem
                 MessageBox.Show("수정할 메뉴를 선택하세요.");
                 return;
             }
+            int menuId = Convert.ToInt32(row["MENU_ID"]);
             MenuEditForm dlg = new MenuEditForm(
-                db,
-                Convert.ToString(row["MENU_ID"]),
+                menuId,
                 Convert.ToString(row["MENU_NAME"]),
                 Convert.ToDecimal(row["PRICE"]),
-                Convert.ToString(row["STATUS"]));
-            dlg.IdReadOnly = true;
+                Convert.ToString(row["SALE_STATUS"]),
+                db.Ingredient,
+                db.Recipe.Select("MENU_ID = " + menuId, "INGREDIENT_ID"));
             if (dlg.ShowDialog() != DialogResult.OK) return;
             try
             {
-                row.BeginEdit();
-                row["MENU_NAME"] = dlg.MenuName;
-                row["PRICE"] = dlg.Price;
-                row["STATUS"] = dlg.SaleStatus;
-                row.EndEdit();
-                db.SaveMenu();
-                BindMenus();
+                db.UpdateMenu(menuId, dlg.MenuName, dlg.Price, dlg.SaleStatus, dlg.Recipe);
+                RefreshAll();
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show(ex.Message, "메뉴 수정", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -412,20 +497,23 @@ namespace RestaurantSystem
                 MessageBox.Show("삭제할 메뉴를 선택하세요.");
                 return;
             }
-            if (MessageBox.Show("선택한 메뉴를 삭제할까요?", "삭제", MessageBoxButtons.YesNo) != DialogResult.Yes)
+            if (MessageBox.Show("선택한 메뉴를 삭제할까요? (레시피도 함께 삭제됩니다)", "삭제",
+                    MessageBoxButtons.YesNo) != DialogResult.Yes)
                 return;
             try
             {
-                row.Delete();
-                db.SaveMenu();
-                BindMenus();
+                db.DeleteMenu(Convert.ToInt32(row["MENU_ID"]));
+                RefreshAll();
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show(ex.Message, "메뉴 삭제", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
+        // ------------------------------------------------------------------
+        // 재고 / 입고
+        // ------------------------------------------------------------------
         private void btnInbound_Click(object sender, EventArgs e)
         {
             try
@@ -441,18 +529,16 @@ namespace RestaurantSystem
                     MessageBox.Show("입고 수량을 숫자로 입력하세요.");
                     return;
                 }
-                string name = Convert.ToString(grdStock.CurrentRow.Cells["ING_NAME"].Value);
-                DataRow[] found = db.Ingredient.Select("ING_NAME = '" + name.Replace("'", "''") + "'");
-                if (found.Length == 0) return;
-                found[0]["CURRENT_QTY"] = Convert.ToDecimal(found[0]["CURRENT_QTY"]) + addQty;
-                db.SaveIngredient();
+                int ingId = Convert.ToInt32(grdStock.CurrentRow.Cells["INGREDIENT_ID"].Value);
+                string name = Convert.ToString(grdStock.CurrentRow.Cells["INGREDIENT_NAME"].Value);
+                db.Inbound(ingId, addQty);
                 txtInbound.Clear();
-                BindStock();
+                RefreshAll();
                 MessageBox.Show(name + " 입고가 등록되었습니다.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show(ex.Message, "입고", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -460,7 +546,8 @@ namespace RestaurantSystem
         {
             if (e.RowIndex < 0) return;
             DataGridViewRow row = grdStock.Rows[e.RowIndex];
-            if (row.Cells["상태"] == null || row.Cells["상태"].Value == null) return;
+            if (!grdStock.Columns.Contains("상태")) return;
+            if (row.Cells["상태"].Value == null) return;
             if (Convert.ToString(row.Cells["상태"].Value) == "부족")
             {
                 row.DefaultCellStyle.BackColor = UiStyle.LowStock;
@@ -472,100 +559,50 @@ namespace RestaurantSystem
             }
         }
 
-        private void btnTabOrder_Click(object sender, EventArgs e)
-        {
-            SetTab(btnTabOrder);
-            pnlOrder.BringToFront();
-            txtCustomer.Focus();
-        }
+        // ------------------------------------------------------------------
+        // 탭
+        // ------------------------------------------------------------------
+       
 
-        private void btnTabMenu_Click(object sender, EventArgs e)
-        {
-            SetTab(btnTabMenu);
-            txtMenuSearch.Focus();
-        }
 
-        private void btnTabStock_Click(object sender, EventArgs e)
-        {
-            SetTab(btnTabStock);
-            txtInbound.Focus();
-        }
 
-        private void SetTab(Button on)
-        {
-            btnTabOrder.BackColor = UiStyle.TabOff;
-            btnTabMenu.BackColor = UiStyle.TabOff;
-            btnTabStock.BackColor = UiStyle.TabOff;
-            on.BackColor = UiStyle.TabOn;
-        }
 
+        // ------------------------------------------------------------------
+        // 유틸
+        // ------------------------------------------------------------------
         private DataRow CurrentMenuRow()
         {
-            if (grdMenu.CurrentRow == null) return null;
-            object id = grdMenu.CurrentRow.Cells["MENU_ID"].Value;
-            if (id == null) return null;
-            return db.Menu.Rows.Find(id.ToString());
+            // 선택된 메뉴가 없는 경우
+            if (lvMenu.SelectedItems.Count == 0)
+                return null;
+
+            // 선택한 메뉴의 번호 가져오기
+            int menuId = Convert.ToInt32(lvMenu.SelectedItems[0].Tag
+            );
+
+            // DB에서 해당 메뉴 찾기
+            return FindRow(db.Menu, "MENU_ID", menuId);
         }
 
-        private void UpdateSavedOrder()
+        /// <summary>Oracle NUMBER 컬럼 타입(Int32/Int64/Decimal)에 상관없이 행 찾기</summary>
+        private static DataRow FindRow(DataTable t, string column, int id)
         {
-            DataRow order = db.Orders.Rows.Find(currentOrderId);
-            if (order == null) return;
-            order["CUSTOMER_NAME"] = txtCustomer.Text.Trim();
-            order["ORDER_DT"] = dtpOrder.Value.ToString("yyyy-MM-dd HH:mm");
-            order["TOTAL_AMT"] = CartTotal();
-            order["STATUS"] = "등록";
-
-            foreach (DataRow d in db.OrderDetail.Select("ORDER_ID = " + currentOrderId))
-                d.Delete();
-
-            foreach (DataRow line in cart.Rows)
-            {
-                DataRow d = db.OrderDetail.NewRow();
-                d["DETAIL_ID"] = db.NextDetailId();
-                d["ORDER_ID"] = currentOrderId;
-                d["MENU_ID"] = line["MENU_ID"];
-                d["MENU_NAME"] = line["메뉴명"];
-                d["QTY"] = line["수량"];
-                d["UNIT_PRICE"] = line["단가"];
-                d["AMOUNT"] = line["금액"];
-                db.OrderDetail.Rows.Add(d);
-            }
+            DataRow[] rows = t.Select(column + " = " + id);
+            return rows.Length > 0 ? rows[0] : null;
         }
 
-        private void DeductStock(int sign)
+        /// <summary>콤보박스에서 메뉴번호로 선택 (NUMBER → Int64/Decimal 타입 차이 회피)</summary>
+        private void SelectMenuInCombo(int menuId)
         {
-            foreach (DataRow line in cart.Rows)
+            for (int i = 0; i < cboMenu.Items.Count; i++)
             {
-                string menuId = Convert.ToString(line["MENU_ID"]);
-                int qty = Convert.ToInt32(line["수량"]);
-                DataRow[] recs = db.Recipe.Select("MENU_ID = '" + menuId.Replace("'", "''") + "'");
-                foreach (DataRow rec in recs)
+                DataRowView v = cboMenu.Items[i] as DataRowView;
+                if (v != null && Convert.ToInt32(v["MENU_ID"]) == menuId)
                 {
-                    DataRow ing = db.Ingredient.Rows.Find(Convert.ToString(rec["ING_ID"]));
-                    if (ing == null) continue;
-                    decimal use = Convert.ToDecimal(rec["USE_QTY"]) * qty * sign;
-                    decimal next = Convert.ToDecimal(ing["CURRENT_QTY"]) - use;
-                    if (next < 0) next = 0;
-                    ing["CURRENT_QTY"] = next;
+                    cboMenu.SelectedIndex = i;
+                    return;
                 }
             }
-            db.SaveIngredient();
-        }
-
-        private void RestoreStock(int orderId)
-        {
-            DataTable backup = cart.Copy();
-            cart.Rows.Clear();
-            foreach (DataRow d in db.OrderDetail.Select("ORDER_ID = " + orderId))
-            {
-                if (d.RowState == DataRowState.Deleted) continue;
-                cart.Rows.Add(d["MENU_ID"], d["MENU_NAME"], d["QTY"], d["UNIT_PRICE"], d["AMOUNT"]);
-            }
-            DeductStock(-1);
-            cart.Rows.Clear();
-            foreach (DataRow r in backup.Rows)
-                cart.ImportRow(r);
         }
 
         private decimal CartTotal()
@@ -603,8 +640,84 @@ namespace RestaurantSystem
         private static void FormatQty(DataGridView grid, string name)
         {
             if (!grid.Columns.Contains(name)) return;
-            grid.Columns[name].DefaultCellStyle.Format = "#,0 kg";
+            grid.Columns[name].DefaultCellStyle.Format = "#,0.###";
             grid.Columns[name].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+        }
+
+        private void 추가ToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            MenuEditForm dlg = new MenuEditForm(0, "", 0, "판매중", db.Ingredient, null);
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+            try
+            {
+                int id = db.AddMenu(dlg.MenuName, dlg.Price, dlg.SaleStatus, dlg.Recipe);
+                RefreshAll();
+                MessageBox.Show("메뉴가 추가되었습니다. 메뉴번호: " + id);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "메뉴 추가", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void 수정ToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            DataRow row = CurrentMenuRow();
+            if (row == null)
+            {
+                MessageBox.Show("수정할 메뉴를 선택하세요.");
+                return;
+            }
+            int menuId = Convert.ToInt32(row["MENU_ID"]);
+            MenuEditForm dlg = new MenuEditForm(
+                menuId,
+                Convert.ToString(row["MENU_NAME"]),
+                Convert.ToDecimal(row["PRICE"]),
+                Convert.ToString(row["SALE_STATUS"]),
+                db.Ingredient,
+                db.Recipe.Select("MENU_ID = " + menuId, "INGREDIENT_ID"));
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+            try
+            {
+                db.UpdateMenu(menuId, dlg.MenuName, dlg.Price, dlg.SaleStatus, dlg.Recipe);
+                RefreshAll();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "메뉴 수정", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void 삭제ToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            DataRow row = CurrentMenuRow();
+            if (row == null)
+            {
+                MessageBox.Show("삭제할 메뉴를 선택하세요.");
+                return;
+            }
+            if (MessageBox.Show("선택한 메뉴를 삭제할까요? (레시피도 함께 삭제됩니다)", "삭제",
+                    MessageBoxButtons.YesNo) != DialogResult.Yes)
+                return;
+            try
+            {
+                db.DeleteMenu(Convert.ToInt32(row["MENU_ID"]));
+                RefreshAll();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "메뉴 삭제", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void lvMenu_SelectedIndexChanged(object sender,EventArgs e)
+        {
+            if (lvMenu.SelectedItems.Count == 0)
+                return;
+
+            int menuId = Convert.ToInt32(lvMenu.SelectedItems[0].Tag);
+
+            SelectMenuInCombo(menuId);
         }
     }
 }

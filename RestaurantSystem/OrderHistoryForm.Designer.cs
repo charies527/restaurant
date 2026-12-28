@@ -1,4 +1,4 @@
-namespace RestaurantSystem
+﻿namespace RestaurantSystem
 {
     partial class OrderHistoryForm
     {
@@ -29,25 +29,25 @@ namespace RestaurantSystem
             ((System.ComponentModel.ISupportInitialize)(this.grdOrders)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.grdLines)).BeginInit();
             this.SuspendLayout();
-            //
+            // 
             // lblSearch
-            //
+            // 
             this.lblSearch.AutoSize = true;
             this.lblSearch.Location = new System.Drawing.Point(18, 20);
             this.lblSearch.Name = "lblSearch";
-            this.lblSearch.Size = new System.Drawing.Size(102, 17);
+            this.lblSearch.Size = new System.Drawing.Size(118, 21);
             this.lblSearch.TabIndex = 0;
-            this.lblSearch.Text = "주문자로 찾기";
-            //
+            this.lblSearch.Text = "번호/상태 찾기";
+            // 
             // txtSearch
-            //
+            // 
             this.txtSearch.Location = new System.Drawing.Point(126, 16);
             this.txtSearch.Name = "txtSearch";
-            this.txtSearch.Size = new System.Drawing.Size(160, 25);
+            this.txtSearch.Size = new System.Drawing.Size(160, 29);
             this.txtSearch.TabIndex = 1;
-            //
+            // 
             // btnSearch
-            //
+            // 
             this.btnSearch.Location = new System.Drawing.Point(298, 14);
             this.btnSearch.Name = "btnSearch";
             this.btnSearch.Size = new System.Drawing.Size(84, 30);
@@ -55,46 +55,30 @@ namespace RestaurantSystem
             this.btnSearch.Text = "찾기";
             this.btnSearch.UseVisualStyleBackColor = true;
             this.btnSearch.Click += new System.EventHandler(this.btnSearch_Click);
-            //
-            // lblOrders
-            //
-            this.lblOrders.AutoSize = true;
-            this.lblOrders.Location = new System.Drawing.Point(18, 56);
-            this.lblOrders.Name = "lblOrders";
-            this.lblOrders.Size = new System.Drawing.Size(62, 17);
-            this.lblOrders.TabIndex = 3;
-            this.lblOrders.Text = "주문 목록";
-            //
+            // 
             // grdOrders
-            //
+            // 
             this.grdOrders.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             this.grdOrders.Location = new System.Drawing.Point(18, 78);
             this.grdOrders.Name = "grdOrders";
+            this.grdOrders.RowHeadersWidth = 51;
             this.grdOrders.RowTemplate.Height = 27;
             this.grdOrders.Size = new System.Drawing.Size(760, 210);
             this.grdOrders.TabIndex = 4;
             this.grdOrders.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.grdOrders_CellClick);
-            //
-            // lblLines
-            //
-            this.lblLines.AutoSize = true;
-            this.lblLines.Location = new System.Drawing.Point(18, 302);
-            this.lblLines.Name = "lblLines";
-            this.lblLines.Size = new System.Drawing.Size(87, 17);
-            this.lblLines.TabIndex = 5;
-            this.lblLines.Text = "주문 상세 내역";
-            //
+            // 
             // grdLines
-            //
+            // 
             this.grdLines.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             this.grdLines.Location = new System.Drawing.Point(18, 324);
             this.grdLines.Name = "grdLines";
+            this.grdLines.RowHeadersWidth = 51;
             this.grdLines.RowTemplate.Height = 27;
             this.grdLines.Size = new System.Drawing.Size(760, 170);
             this.grdLines.TabIndex = 6;
-            //
+            // 
             // btnUp
-            //
+            // 
             this.btnUp.Location = new System.Drawing.Point(18, 512);
             this.btnUp.Name = "btnUp";
             this.btnUp.Size = new System.Drawing.Size(84, 33);
@@ -102,9 +86,9 @@ namespace RestaurantSystem
             this.btnUp.Text = "위로";
             this.btnUp.UseVisualStyleBackColor = true;
             this.btnUp.Click += new System.EventHandler(this.btnUp_Click);
-            //
+            // 
             // btnDown
-            //
+            // 
             this.btnDown.Location = new System.Drawing.Point(114, 512);
             this.btnDown.Name = "btnDown";
             this.btnDown.Size = new System.Drawing.Size(84, 33);
@@ -112,10 +96,10 @@ namespace RestaurantSystem
             this.btnDown.Text = "아래로";
             this.btnDown.UseVisualStyleBackColor = true;
             this.btnDown.Click += new System.EventHandler(this.btnDown_Click);
-            //
+            // 
             // btnLoad
-            //
-            this.btnLoad.BackColor = System.Drawing.Color.FromArgb(70, 145, 219);
+            // 
+            this.btnLoad.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(36)))), ((int)(((byte)(54)))), ((int)(((byte)(75)))));
             this.btnLoad.FlatAppearance.BorderSize = 0;
             this.btnLoad.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnLoad.ForeColor = System.Drawing.Color.White;
@@ -126,9 +110,9 @@ namespace RestaurantSystem
             this.btnLoad.Text = "주문 불러오기";
             this.btnLoad.UseVisualStyleBackColor = false;
             this.btnLoad.Click += new System.EventHandler(this.btnLoad_Click);
-            //
+            // 
             // btnClose
-            //
+            // 
             this.btnClose.DialogResult = System.Windows.Forms.DialogResult.Cancel;
             this.btnClose.Location = new System.Drawing.Point(664, 510);
             this.btnClose.Name = "btnClose";
@@ -136,12 +120,30 @@ namespace RestaurantSystem
             this.btnClose.TabIndex = 10;
             this.btnClose.Text = "닫기";
             this.btnClose.UseVisualStyleBackColor = true;
-            //
+            // 
+            // lblOrders
+            // 
+            this.lblOrders.AutoSize = true;
+            this.lblOrders.Location = new System.Drawing.Point(18, 56);
+            this.lblOrders.Name = "lblOrders";
+            this.lblOrders.Size = new System.Drawing.Size(80, 21);
+            this.lblOrders.TabIndex = 3;
+            this.lblOrders.Text = "주문 목록";
+            // 
+            // lblLines
+            // 
+            this.lblLines.AutoSize = true;
+            this.lblLines.Location = new System.Drawing.Point(18, 302);
+            this.lblLines.Name = "lblLines";
+            this.lblLines.Size = new System.Drawing.Size(118, 21);
+            this.lblLines.TabIndex = 5;
+            this.lblLines.Text = "주문 상세 내역";
+            // 
             // OrderHistoryForm
-            //
-            this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 17F);
+            // 
+            this.AutoScaleDimensions = new System.Drawing.SizeF(9F, 21F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.BackColor = System.Drawing.Color.FromArgb(245, 248, 252);
+            this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(245)))), ((int)(((byte)(248)))), ((int)(((byte)(252)))));
             this.CancelButton = this.btnClose;
             this.ClientSize = new System.Drawing.Size(798, 562);
             this.Controls.Add(this.btnClose);
@@ -167,6 +169,7 @@ namespace RestaurantSystem
             ((System.ComponentModel.ISupportInitialize)(this.grdLines)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
+
         }
 
         #endregion

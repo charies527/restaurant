@@ -1,4 +1,4 @@
-namespace RestaurantSystem
+﻿namespace RestaurantSystem
 {
     partial class MenuEditForm
     {
@@ -25,13 +25,14 @@ namespace RestaurantSystem
             this.cboStatus = new System.Windows.Forms.ComboBox();
             this.btnOk = new System.Windows.Forms.Button();
             this.btnCancel = new System.Windows.Forms.Button();
-            this.label1 = new System.Windows.Forms.Label();
-            this.dataGridView1 = new System.Windows.Forms.DataGridView();
-            this.colIndgredient = new System.Windows.Forms.DataGridViewComboBoxColumn();
-            this.colQuantiy = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            this.colUnit = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            this.delete = new System.Windows.Forms.Button();
-            ((System.ComponentModel.ISupportInitialize)(this.dataGridView1)).BeginInit();
+            this.lblRecipe = new System.Windows.Forms.Label();
+            this.cboIng = new System.Windows.Forms.ComboBox();
+            this.txtUseQty = new System.Windows.Forms.TextBox();
+            this.lblUnit = new System.Windows.Forms.Label();
+            this.btnRecipeAdd = new System.Windows.Forms.Button();
+            this.btnRecipeDel = new System.Windows.Forms.Button();
+            this.grdRecipe = new System.Windows.Forms.DataGridView();
+            ((System.ComponentModel.ISupportInitialize)(this.grdRecipe)).BeginInit();
             this.SuspendLayout();
             // 
             // lblId
@@ -47,6 +48,7 @@ namespace RestaurantSystem
             // 
             this.txtId.Location = new System.Drawing.Point(110, 24);
             this.txtId.Name = "txtId";
+            this.txtId.ReadOnly = true;
             this.txtId.Size = new System.Drawing.Size(180, 29);
             this.txtId.TabIndex = 1;
             // 
@@ -105,11 +107,11 @@ namespace RestaurantSystem
             // 
             // btnOk
             // 
-            this.btnOk.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(70)))), ((int)(((byte)(145)))), ((int)(((byte)(219)))));
+            this.btnOk.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(36)))), ((int)(((byte)(54)))), ((int)(((byte)(75)))));
             this.btnOk.FlatAppearance.BorderSize = 0;
             this.btnOk.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnOk.ForeColor = System.Drawing.Color.White;
-            this.btnOk.Location = new System.Drawing.Point(86, 489);
+            this.btnOk.Location = new System.Drawing.Point(270, 432);
             this.btnOk.Name = "btnOk";
             this.btnOk.Size = new System.Drawing.Size(100, 34);
             this.btnOk.TabIndex = 8;
@@ -120,68 +122,81 @@ namespace RestaurantSystem
             // btnCancel
             // 
             this.btnCancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.btnCancel.Location = new System.Drawing.Point(202, 489);
+            this.btnCancel.Location = new System.Drawing.Point(376, 432);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(100, 34);
             this.btnCancel.TabIndex = 9;
             this.btnCancel.Text = "닫기";
             this.btnCancel.UseVisualStyleBackColor = true;
             // 
-            // label1
+            // lblRecipe
             // 
-            this.label1.AutoSize = true;
-            this.label1.Location = new System.Drawing.Point(24, 191);
-            this.label1.Name = "label1";
-            this.label1.Size = new System.Drawing.Size(96, 21);
-            this.label1.TabIndex = 11;
-            this.label1.Text = "필요한 쟤료";
+            this.lblRecipe.AutoSize = true;
+            this.lblRecipe.Font = new System.Drawing.Font("맑은 고딕", 9.5F, System.Drawing.FontStyle.Bold);
+            this.lblRecipe.Location = new System.Drawing.Point(24, 188);
+            this.lblRecipe.Name = "lblRecipe";
+            this.lblRecipe.Size = new System.Drawing.Size(301, 21);
+            this.lblRecipe.TabIndex = 10;
+            this.lblRecipe.Text = "레시피 (메뉴 1인분에 필요한 재료와 양)";
             // 
-            // dataGridView1
+            // cboIng
             // 
-            this.dataGridView1.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            this.dataGridView1.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
-            this.colIndgredient,
-            this.colQuantiy,
-            this.colUnit});
-            this.dataGridView1.Location = new System.Drawing.Point(28, 226);
-            this.dataGridView1.Name = "dataGridView1";
-            this.dataGridView1.RowHeadersWidth = 51;
-            this.dataGridView1.RowTemplate.Height = 27;
-            this.dataGridView1.Size = new System.Drawing.Size(417, 169);
-            this.dataGridView1.TabIndex = 12;
+            this.cboIng.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cboIng.FormattingEnabled = true;
+            this.cboIng.Location = new System.Drawing.Point(24, 214);
+            this.cboIng.Name = "cboIng";
+            this.cboIng.Size = new System.Drawing.Size(160, 29);
+            this.cboIng.TabIndex = 11;
+            this.cboIng.SelectedIndexChanged += new System.EventHandler(this.cboIng_SelectedIndexChanged);
             // 
-            // colIndgredient
+            // txtUseQty
             // 
-            this.colIndgredient.HeaderText = "식자재명";
-            this.colIndgredient.MinimumWidth = 6;
-            this.colIndgredient.Name = "colIndgredient";
-            this.colIndgredient.Resizable = System.Windows.Forms.DataGridViewTriState.True;
-            this.colIndgredient.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.Automatic;
-            this.colIndgredient.Width = 125;
+            this.txtUseQty.Location = new System.Drawing.Point(192, 214);
+            this.txtUseQty.Name = "txtUseQty";
+            this.txtUseQty.Size = new System.Drawing.Size(80, 29);
+            this.txtUseQty.TabIndex = 12;
+            this.txtUseQty.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
             // 
-            // colQuantiy
+            // lblUnit
             // 
-            this.colQuantiy.HeaderText = "사용량";
-            this.colQuantiy.MinimumWidth = 6;
-            this.colQuantiy.Name = "colQuantiy";
-            this.colQuantiy.Width = 125;
+            this.lblUnit.Location = new System.Drawing.Point(276, 218);
+            this.lblUnit.Name = "lblUnit";
+            this.lblUnit.Size = new System.Drawing.Size(40, 17);
+            this.lblUnit.TabIndex = 13;
             // 
-            // colUnit
+            // btnRecipeAdd
             // 
-            this.colUnit.HeaderText = "단위";
-            this.colUnit.MinimumWidth = 6;
-            this.colUnit.Name = "colUnit";
-            this.colUnit.Width = 125;
+            this.btnRecipeAdd.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(36)))), ((int)(((byte)(54)))), ((int)(((byte)(75)))));
+            this.btnRecipeAdd.FlatAppearance.BorderSize = 0;
+            this.btnRecipeAdd.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnRecipeAdd.ForeColor = System.Drawing.Color.White;
+            this.btnRecipeAdd.Location = new System.Drawing.Point(312, 211);
+            this.btnRecipeAdd.Name = "btnRecipeAdd";
+            this.btnRecipeAdd.Size = new System.Drawing.Size(90, 30);
+            this.btnRecipeAdd.TabIndex = 14;
+            this.btnRecipeAdd.Text = "추가/변경";
+            this.btnRecipeAdd.UseVisualStyleBackColor = false;
+            this.btnRecipeAdd.Click += new System.EventHandler(this.btnRecipeAdd_Click);
             // 
-            // delete
+            // btnRecipeDel
             // 
-            this.delete.Location = new System.Drawing.Point(356, 411);
-            this.delete.Name = "delete";
-            this.delete.Size = new System.Drawing.Size(75, 32);
-            this.delete.TabIndex = 14;
-            this.delete.Text = "삭제";
-            this.delete.UseVisualStyleBackColor = true;
-            this.delete.Click += new System.EventHandler(this.delete_Click);
+            this.btnRecipeDel.Location = new System.Drawing.Point(408, 211);
+            this.btnRecipeDel.Name = "btnRecipeDel";
+            this.btnRecipeDel.Size = new System.Drawing.Size(74, 30);
+            this.btnRecipeDel.TabIndex = 15;
+            this.btnRecipeDel.Text = "삭제";
+            this.btnRecipeDel.UseVisualStyleBackColor = true;
+            this.btnRecipeDel.Click += new System.EventHandler(this.btnRecipeDel_Click);
+            // 
+            // grdRecipe
+            // 
+            this.grdRecipe.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            this.grdRecipe.Location = new System.Drawing.Point(24, 250);
+            this.grdRecipe.Name = "grdRecipe";
+            this.grdRecipe.RowHeadersWidth = 51;
+            this.grdRecipe.Size = new System.Drawing.Size(452, 166);
+            this.grdRecipe.TabIndex = 16;
+            this.grdRecipe.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.grdRecipe_CellClick);
             // 
             // MenuEditForm
             // 
@@ -190,10 +205,14 @@ namespace RestaurantSystem
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(245)))), ((int)(((byte)(248)))), ((int)(((byte)(252)))));
             this.CancelButton = this.btnCancel;
-            this.ClientSize = new System.Drawing.Size(457, 570);
-            this.Controls.Add(this.delete);
-            this.Controls.Add(this.dataGridView1);
-            this.Controls.Add(this.label1);
+            this.ClientSize = new System.Drawing.Size(500, 486);
+            this.Controls.Add(this.grdRecipe);
+            this.Controls.Add(this.btnRecipeDel);
+            this.Controls.Add(this.btnRecipeAdd);
+            this.Controls.Add(this.lblUnit);
+            this.Controls.Add(this.txtUseQty);
+            this.Controls.Add(this.cboIng);
+            this.Controls.Add(this.lblRecipe);
             this.Controls.Add(this.btnCancel);
             this.Controls.Add(this.btnOk);
             this.Controls.Add(this.cboStatus);
@@ -210,8 +229,8 @@ namespace RestaurantSystem
             this.MinimizeBox = false;
             this.Name = "MenuEditForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-            this.Text = "메뉴 정보";
-            ((System.ComponentModel.ISupportInitialize)(this.dataGridView1)).EndInit();
+            this.Text = "메뉴 정보 / 레시피";
+            ((System.ComponentModel.ISupportInitialize)(this.grdRecipe)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -229,11 +248,12 @@ namespace RestaurantSystem
         private System.Windows.Forms.ComboBox cboStatus;
         private System.Windows.Forms.Button btnOk;
         private System.Windows.Forms.Button btnCancel;
-        private System.Windows.Forms.Label label1;
-        private System.Windows.Forms.DataGridView dataGridView1;
-        private System.Windows.Forms.Button delete;
-        private System.Windows.Forms.DataGridViewComboBoxColumn colIndgredient;
-        private System.Windows.Forms.DataGridViewTextBoxColumn colQuantiy;
-        private System.Windows.Forms.DataGridViewTextBoxColumn colUnit;
+        private System.Windows.Forms.Label lblRecipe;
+        private System.Windows.Forms.ComboBox cboIng;
+        private System.Windows.Forms.TextBox txtUseQty;
+        private System.Windows.Forms.Label lblUnit;
+        private System.Windows.Forms.Button btnRecipeAdd;
+        private System.Windows.Forms.Button btnRecipeDel;
+        private System.Windows.Forms.DataGridView grdRecipe;
     }
 }
